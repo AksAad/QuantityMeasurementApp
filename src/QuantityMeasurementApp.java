@@ -3,26 +3,28 @@ package com.apps.quantitymeasurement;
 import java.util.Objects;
 
 /**
- * UC3: Unified Quantity Measurement System (DRY Principle)
+ * UC4: Extended Unit Support (Feet, Inches, Yards, Centimeters)
  *
- * This implementation removes duplication between Feet and Inches classes
- * by introducing a single Quantity class with a LengthUnit enum.
+ * Enhances UC3 by adding:
+ * - YARDS (1 yard = 36 inches)
+ * - CENTIMETERS (1 cm = 0.393701 inches)
  *
- * Features:
- * - Cross-unit comparison (1 ft == 12 inches)
- * - DRY principle applied
- * - Proper equals() contract
- * - Easy scalability for new units
+ * Key Design:
+ * - Base unit = inches
+ * - All conversions flow through base unit
+ * - No changes required in equality logic (DRY principle)
  */
 public class QuantityMeasurementApp {
 
     /**
-     * Enum representing supported length units
+     * Enum for all supported length units
      * Conversion factor is relative to base unit (inches)
      */
     public enum LengthUnit {
         FEET(12.0),
-        INCHES(1.0);
+        INCHES(1.0),
+        YARDS(36.0),              // 1 yard = 36 inches
+        CENTIMETERS(0.393701);    // 1 cm = 0.393701 inches
 
         private final double conversionFactor;
 
@@ -36,7 +38,7 @@ public class QuantityMeasurementApp {
     }
 
     /**
-     * Generic Quantity class representing length
+     * Generic Quantity class (unchanged from UC3)
      */
     public static class Quantity {
         private final double value;
@@ -51,14 +53,14 @@ public class QuantityMeasurementApp {
         }
 
         /**
-         * Convert value to base unit (inches)
+         * Convert to base unit (inches)
          */
         private double toBaseUnit() {
             return this.value * this.unit.getConversionFactor();
         }
 
         /**
-         * Compare two quantities using base unit
+         * Compare two quantities
          */
         public boolean compare(Quantity other) {
             if (other == null) return false;
@@ -66,20 +68,17 @@ public class QuantityMeasurementApp {
         }
 
         /**
-         * Overridden equals method (Value-based equality)
+         * Equality override (value-based, cross-unit)
          */
         @Override
         public boolean equals(Object obj) {
-            if (this == obj) return true; // Reflexive
-            if (obj == null || getClass() != obj.getClass()) return false; // Type-safe
+            if (this == obj) return true; // reflexive
+            if (obj == null || getClass() != obj.getClass()) return false;
 
             Quantity other = (Quantity) obj;
             return compare(other);
         }
 
-        /**
-         * Required when equals is overridden
-         */
         @Override
         public int hashCode() {
             return Objects.hash(toBaseUnit());
@@ -92,119 +91,129 @@ public class QuantityMeasurementApp {
     }
 
     // ============================
-    // DEMO METHODS (App behavior)
+    // DEMO METHODS
     // ============================
 
-    public static boolean demonstrateEquality(Quantity q1, Quantity q2) {
-        return q1.equals(q2);
-    }
+    public static void demonstrateAllUnits() {
+        System.out.println("\n=== UC4 Unit Comparisons ===");
 
-    public static void demonstrateFeetEquality() {
-        Quantity f1 = new Quantity(1.0, LengthUnit.FEET);
-        Quantity f2 = new Quantity(1.0, LengthUnit.FEET);
+        Quantity yard = new Quantity(1.0, LengthUnit.YARDS);
+        Quantity feet = new Quantity(3.0, LengthUnit.FEET);
+        Quantity inches = new Quantity(36.0, LengthUnit.INCHES);
+        Quantity cm = new Quantity(1.0, LengthUnit.CENTIMETERS);
 
-        System.out.println("Feet equality (1ft vs 1ft): " + f1.equals(f2));
-    }
-
-    public static void demonstrateInchesEquality() {
-        Quantity i1 = new Quantity(1.0, LengthUnit.INCHES);
-        Quantity i2 = new Quantity(1.0, LengthUnit.INCHES);
-
-        System.out.println("Inches equality (1in vs 1in): " + i1.equals(i2));
-    }
-
-    public static void demonstrateCrossUnitComparison() {
-        Quantity f = new Quantity(1.0, LengthUnit.FEET);
-        Quantity i = new Quantity(12.0, LengthUnit.INCHES);
-
-        System.out.println("Cross-unit (1ft vs 12in): " + f.equals(i));
+        System.out.println("1 yard == 3 feet: " + yard.equals(feet));
+        System.out.println("1 yard == 36 inches: " + yard.equals(inches));
+        System.out.println("1 cm == 0.393701 inches: " +
+                cm.equals(new Quantity(0.393701, LengthUnit.INCHES)));
     }
 
     // ============================
-    // MAIN METHOD (RUN DEMO)
+    // MAIN METHOD
     // ============================
 
     public static void main(String[] args) {
 
-        System.out.println("=== UC3 Quantity Measurement Demo ===");
+        System.out.println("=== UC4 Quantity Measurement Demo ===");
 
-        demonstrateFeetEquality();
-        demonstrateInchesEquality();
-        demonstrateCrossUnitComparison();
-
+        // Basic comparisons
         Quantity q1 = new Quantity(1.0, LengthUnit.FEET);
         Quantity q2 = new Quantity(12.0, LengthUnit.INCHES);
 
-        System.out.println("Generic equality check: " + demonstrateEquality(q1, q2));
+        System.out.println("1 foot == 12 inches: " + q1.equals(q2));
 
-        System.out.println("\n=== Manual Test Outputs ===");
+        // UC4 demos
+        demonstrateAllUnits();
 
-        // Same reference
-        System.out.println("Same reference: " + q1.equals(q1));
+        // Additional checks
+        System.out.println("\n=== Edge Cases ===");
 
-        // Null comparison
-        System.out.println("Null comparison: " + q1.equals(null));
+        Quantity a = new Quantity(1.0, LengthUnit.YARDS);
+        Quantity b = new Quantity(2.0, LengthUnit.FEET);
 
-        // Inequality
-        Quantity q3 = new Quantity(2.0, LengthUnit.FEET);
-        System.out.println("1ft vs 2ft: " + q1.equals(q3));
+        System.out.println("1 yard == 2 feet (false): " + a.equals(b));
+        System.out.println("Same reference: " + a.equals(a));
+        System.out.println("Null comparison: " + a.equals(null));
+
+        // Transitive property
+        Quantity c = new Quantity(36.0, LengthUnit.INCHES);
+        System.out.println("\nTransitive:");
+        System.out.println("1 yard == 3 feet: " + a.equals(q1));
+        System.out.println("3 feet == 36 inches: " + q1.equals(c));
+        System.out.println("1 yard == 36 inches: " + a.equals(c));
     }
 
     // ============================
-    // TEST CASES (JUnit Style)
+    // TEST CASES (UC4 Coverage)
     // ============================
 
-    /**
-     * NOTE: These are example test cases.
-     * Move to a separate test file if using JUnit framework.
-     */
     public static class QuantityTest {
 
-        public void testEquality_FeetToFeet_SameValue() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
-            Quantity b = new Quantity(1.0, LengthUnit.FEET);
-
-            assert a.equals(b);
+        // Yard tests
+        public void testEquality_YardToYard_SameValue() {
+            assert new Quantity(1.0, LengthUnit.YARDS)
+                    .equals(new Quantity(1.0, LengthUnit.YARDS));
         }
 
-        public void testEquality_InchToInch_SameValue() {
-            Quantity a = new Quantity(1.0, LengthUnit.INCHES);
-            Quantity b = new Quantity(1.0, LengthUnit.INCHES);
-
-            assert a.equals(b);
+        public void testEquality_YardToFeet() {
+            assert new Quantity(1.0, LengthUnit.YARDS)
+                    .equals(new Quantity(3.0, LengthUnit.FEET));
         }
 
-        public void testEquality_FeetToInch_Equivalent() {
-            Quantity feet = new Quantity(1.0, LengthUnit.FEET);
-            Quantity inches = new Quantity(12.0, LengthUnit.INCHES);
+        public void testEquality_YardToInches() {
+            assert new Quantity(1.0, LengthUnit.YARDS)
+                    .equals(new Quantity(36.0, LengthUnit.INCHES));
+        }
 
+        public void testEquality_YardInequality() {
+            assert !new Quantity(1.0, LengthUnit.YARDS)
+                    .equals(new Quantity(2.0, LengthUnit.FEET));
+        }
+
+        // CM tests
+        public void testEquality_CmToCm() {
+            assert new Quantity(2.0, LengthUnit.CENTIMETERS)
+                    .equals(new Quantity(2.0, LengthUnit.CENTIMETERS));
+        }
+
+        public void testEquality_CmToInches() {
+            assert new Quantity(1.0, LengthUnit.CENTIMETERS)
+                    .equals(new Quantity(0.393701, LengthUnit.INCHES));
+        }
+
+        public void testEquality_CmToFeet_Inequality() {
+            assert !new Quantity(1.0, LengthUnit.CENTIMETERS)
+                    .equals(new Quantity(1.0, LengthUnit.FEET));
+        }
+
+        // Transitive
+        public void testTransitiveProperty() {
+            Quantity yard = new Quantity(1.0, LengthUnit.YARDS);
+            Quantity feet = new Quantity(3.0, LengthUnit.FEET);
+            Quantity inches = new Quantity(36.0, LengthUnit.INCHES);
+
+            assert yard.equals(feet);
             assert feet.equals(inches);
+            assert yard.equals(inches);
         }
 
-        public void testEquality_InchToFeet_Equivalent() {
-            Quantity inches = new Quantity(12.0, LengthUnit.INCHES);
-            Quantity feet = new Quantity(1.0, LengthUnit.FEET);
-
-            assert inches.equals(feet);
-        }
-
-        public void testInequality_DifferentValues() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
-            Quantity b = new Quantity(2.0, LengthUnit.FEET);
-
-            assert !a.equals(b);
+        // General
+        public void testSameReference() {
+            Quantity q = new Quantity(1.0, LengthUnit.YARDS);
+            assert q.equals(q);
         }
 
         public void testNullComparison() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
-
-            assert !a.equals(null);
+            Quantity q = new Quantity(1.0, LengthUnit.YARDS);
+            assert !q.equals(null);
         }
 
-        public void testSameReference() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
+        public void testComplexScenario() {
+            assert new Quantity(2.0, LengthUnit.YARDS)
+                    .equals(new Quantity(6.0, LengthUnit.FEET));
 
-            assert a.equals(a);
+            assert new Quantity(6.0, LengthUnit.FEET)
+                    .equals(new Quantity(72.0, LengthUnit.INCHES));
         }
     }
 }
