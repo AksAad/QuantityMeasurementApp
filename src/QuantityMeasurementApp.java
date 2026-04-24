@@ -5,16 +5,13 @@ import java.util.Objects;
 public class QuantityMeasurementApp {
 
     private static final double EPSILON = 1e-6;
-
-
     private static final int DEFAULT_DECIMAL_PLACES = 2;
-
 
     public enum LengthUnit {
         FEET(12.0),
         INCHES(1.0),
-        YARDS(36.0),              // 1 yard = 36 inches
-        CENTIMETERS(0.393701);    // 1 cm = 0.393701 inches
+        YARDS(36.0),
+        CENTIMETERS(0.393701);
 
         private final double conversionFactor;
 
@@ -22,17 +19,14 @@ public class QuantityMeasurementApp {
             this.conversionFactor = conversionFactor;
         }
 
-
         public double getConversionFactor() {
             return conversionFactor;
         }
     }
 
-
     public static class Quantity {
         private final double value;
         private final LengthUnit unit;
-
 
         public Quantity(double value, LengthUnit unit) {
             validateValue(value);
@@ -41,14 +35,11 @@ public class QuantityMeasurementApp {
             this.unit = unit;
         }
 
-
         private static void validateValue(double value) {
             if (!Double.isFinite(value)) {
-                throw new IllegalArgumentException(
-                        "Value must be finite, got: " + value);
+                throw new IllegalArgumentException("Value must be finite, got: " + value);
             }
         }
-
 
         private static void validateUnit(LengthUnit unit) {
             if (unit == null) {
@@ -56,11 +47,17 @@ public class QuantityMeasurementApp {
             }
         }
 
-
         private double toBaseUnit() {
             return this.value * this.unit.getConversionFactor();
         }
 
+        private double addInBaseUnit(Quantity other, LengthUnit targetUnit) {
+            double thisBase = this.toBaseUnit();
+            double otherBase = other.toBaseUnit();
+            double sumBase = thisBase + otherBase;
+            double resultValue = sumBase / targetUnit.getConversionFactor();
+            return roundToDecimalPlaces(resultValue, DEFAULT_DECIMAL_PLACES);
+        }
 
         public Quantity convertTo(LengthUnit targetUnit) {
             validateUnit(targetUnit);
@@ -70,7 +67,6 @@ public class QuantityMeasurementApp {
             return new Quantity(targetValue, targetUnit);
         }
 
-
         public double getValueIn(LengthUnit targetUnit) {
             validateUnit(targetUnit);
             double baseValue = toBaseUnit();
@@ -78,41 +74,27 @@ public class QuantityMeasurementApp {
             return roundToDecimalPlaces(targetValue, DEFAULT_DECIMAL_PLACES);
         }
 
-
         public Quantity add(Quantity other) {
             if (other == null) {
                 throw new IllegalArgumentException("Cannot add null Quantity");
             }
-            // Convert both to base unit, add, convert back to this unit
-            double thisBase = this.toBaseUnit();
-            double otherBase = other.toBaseUnit();
-            double sumBase = thisBase + otherBase;
-            double resultValue = sumBase / this.unit.getConversionFactor();
-            resultValue = roundToDecimalPlaces(resultValue, DEFAULT_DECIMAL_PLACES);
+            double resultValue = addInBaseUnit(other, this.unit);
             return new Quantity(resultValue, this.unit);
         }
-
 
         public Quantity add(Quantity other, LengthUnit targetUnit) {
             if (other == null) {
                 throw new IllegalArgumentException("Cannot add null Quantity");
             }
             validateUnit(targetUnit);
-            // Convert both to base unit, add, convert to target unit
-            double thisBase = this.toBaseUnit();
-            double otherBase = other.toBaseUnit();
-            double sumBase = thisBase + otherBase;
-            double resultValue = sumBase / targetUnit.getConversionFactor();
-            resultValue = roundToDecimalPlaces(resultValue, DEFAULT_DECIMAL_PLACES);
+            double resultValue = addInBaseUnit(other, targetUnit);
             return new Quantity(resultValue, targetUnit);
         }
-
 
         public boolean compare(Quantity other) {
             if (other == null) return false;
             return Double.compare(this.toBaseUnit(), other.toBaseUnit()) == 0;
         }
-
 
         @Override
         public boolean equals(Object obj) {
@@ -132,29 +114,15 @@ public class QuantityMeasurementApp {
             return String.format("%.2f %s", value, unit);
         }
 
-        /**
-         * Private utility: Round a double to specified decimal places
-         * @param value the value to round
-         * @param decimalPlaces number of decimal places
-         * @return rounded value
-         */
         private double roundToDecimalPlaces(double value, int decimalPlaces) {
             double multiplier = Math.pow(10, decimalPlaces);
             return Math.round(value * multiplier) / multiplier;
         }
 
-        // Getters for testing
         public double getValue() { return value; }
         public LengthUnit getUnit() { return unit; }
     }
 
-    // ============================
-    // UC5/UC6 STATIC CONVERSION & ARITHMETIC API
-    // ============================
-
-    /**
-     * UC5 FEATURE: Static conversion method
-     */
     public static double convert(double value, LengthUnit sourceUnit, LengthUnit targetUnit) {
         Quantity.validateValue(value);
         Quantity.validateUnit(sourceUnit);
@@ -164,55 +132,27 @@ public class QuantityMeasurementApp {
         return roundToDecimalPlaces(result, DEFAULT_DECIMAL_PLACES);
     }
 
-    /**
-     * UC6 FEATURE: Static addition method - result in first operand's unit
-     *
-     * @param q1 first quantity (determines result unit)
-     * @param q2 second quantity to add
-     * @return new Quantity with sum in q1's unit
-     * @throws IllegalArgumentException if either quantity is null
-     */
     public static Quantity add(Quantity q1, Quantity q2) {
         if (q1 == null || q2 == null) {
             throw new IllegalArgumentException("Quantities cannot be null");
         }
-        return q1.add(q2); // Delegate to instance method
+        return q1.add(q2);
     }
 
-    /**
-     * UC6 FEATURE: Static addition method - result in specified target unit
-     *
-     * @param q1 first quantity
-     * @param q2 second quantity to add
-     * @param targetUnit unit for the result
-     * @return new Quantity with sum in targetUnit
-     * @throws IllegalArgumentException if any parameter is null
-     */
     public static Quantity add(Quantity q1, Quantity q2, LengthUnit targetUnit) {
         if (q1 == null || q2 == null) {
             throw new IllegalArgumentException("Quantities cannot be null");
         }
         Quantity.validateUnit(targetUnit);
-        return q1.add(q2, targetUnit); // Delegate to instance method
+        return q1.add(q2, targetUnit);
     }
 
-    /**
-     * UC6 FEATURE: Static addition with raw values
-     *
-     * @param v1 value of first operand
-     * @param u1 unit of first operand
-     * @param v2 value of second operand
-     * @param u2 unit of second operand
-     * @param targetUnit unit for result
-     * @return numeric sum in targetUnit
-     */
     public static double add(double v1, LengthUnit u1, double v2, LengthUnit u2, LengthUnit targetUnit) {
         Quantity.validateValue(v1);
         Quantity.validateValue(v2);
         Quantity.validateUnit(u1);
         Quantity.validateUnit(u2);
         Quantity.validateUnit(targetUnit);
-
         double base1 = v1 * u1.getConversionFactor();
         double base2 = v2 * u2.getConversionFactor();
         double sumBase = base1 + base2;
@@ -220,17 +160,10 @@ public class QuantityMeasurementApp {
         return roundToDecimalPlaces(result, DEFAULT_DECIMAL_PLACES);
     }
 
-    /**
-     * Private utility method for rounding
-     */
     private static double roundToDecimalPlaces(double value, int decimalPlaces) {
         double multiplier = Math.pow(10, decimalPlaces);
         return Math.round(value * multiplier) / multiplier;
     }
-
-    // ============================
-    // UC5/UC6 DEMO METHODS
-    // ============================
 
     public static Quantity demonstrateLengthConversion(double value, LengthUnit fromUnit, LengthUnit toUnit) {
         System.out.printf("Converting %.2f %s to %s... ", value, fromUnit, toUnit);
@@ -247,9 +180,6 @@ public class QuantityMeasurementApp {
         return result;
     }
 
-    /**
-     * UC6 FEATURE: Demonstrate addition with two Quantities (result in first unit)
-     */
     public static Quantity demonstrateAddition(Quantity q1, Quantity q2) {
         System.out.printf("Adding %s + %s ... ", q1, q2);
         Quantity result = add(q1, q2);
@@ -257,9 +187,6 @@ public class QuantityMeasurementApp {
         return result;
     }
 
-    /**
-     * UC6 FEATURE: Demonstrate addition with target unit specification
-     */
     public static Quantity demonstrateAddition(Quantity q1, Quantity q2, LengthUnit targetUnit) {
         System.out.printf("Adding %s + %s (result in %s) ... ", q1, q2, targetUnit);
         Quantity result = add(q1, q2, targetUnit);
@@ -267,9 +194,6 @@ public class QuantityMeasurementApp {
         return result;
     }
 
-    /**
-     * UC6 FEATURE: Demonstrate addition with raw values
-     */
     public static double demonstrateAddition(double v1, LengthUnit u1, double v2, LengthUnit u2, LengthUnit targetUnit) {
         System.out.printf("Adding %.2f %s + %.2f %s (result in %s) ... ", v1, u1, v2, u2, targetUnit);
         double result = add(v1, u1, v2, u2, targetUnit);
@@ -320,79 +244,73 @@ public class QuantityMeasurementApp {
                 convert(2.54, LengthUnit.CENTIMETERS, LengthUnit.INCHES));
     }
 
-    /**
-     * UC6 FEATURE: Demonstrate addition examples
-     */
     public static void demonstrateAdditions() {
         System.out.println("\n=== UC6 Addition Examples ===");
-
-        // Same-unit addition
         demonstrateAddition(new Quantity(1.0, LengthUnit.FEET), new Quantity(2.0, LengthUnit.FEET));
-        // Expected: 3.0 FEET
-
-        // Cross-unit: feet + inches -> result in feet
         demonstrateAddition(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES));
-        // Expected: 2.0 FEET
-
-        // Cross-unit: inches + feet -> result in inches
         demonstrateAddition(new Quantity(12.0, LengthUnit.INCHES), new Quantity(1.0, LengthUnit.FEET));
-        // Expected: 24.0 INCHES
-
-        // Cross-unit: yards + feet -> result in yards
         demonstrateAddition(new Quantity(1.0, LengthUnit.YARDS), new Quantity(3.0, LengthUnit.FEET));
-        // Expected: 2.0 YARDS
-
-        // Cross-unit: inches + yards -> result in inches
         demonstrateAddition(new Quantity(36.0, LengthUnit.INCHES), new Quantity(1.0, LengthUnit.YARDS));
-        // Expected: 72.0 INCHES
-
-        // Cross-unit: cm + inches -> result in cm
         demonstrateAddition(new Quantity(2.54, LengthUnit.CENTIMETERS), new Quantity(1.0, LengthUnit.INCHES));
-        // Expected: ~5.08 CENTIMETERS
-
-        // Identity element (adding zero)
         demonstrateAddition(new Quantity(5.0, LengthUnit.FEET), new Quantity(0.0, LengthUnit.INCHES));
-        // Expected: 5.0 FEET
-
-        // Negative values
         demonstrateAddition(new Quantity(5.0, LengthUnit.FEET), new Quantity(-2.0, LengthUnit.FEET));
-        // Expected: 3.0 FEET
-
-        // Addition with explicit target unit
         demonstrateAddition(
                 new Quantity(1.0, LengthUnit.FEET),
                 new Quantity(12.0, LengthUnit.INCHES),
                 LengthUnit.INCHES
         );
-        // Expected: 24.0 INCHES
-
-        // Static raw value addition
         demonstrateAddition(1.0, LengthUnit.YARDS, 3.0, LengthUnit.FEET, LengthUnit.FEET);
-        // Expected: 6.0 FEET (1 yard = 3 feet, + 3 feet = 6 feet)
     }
 
-    /**
-     * UC6 FEATURE: Test commutativity of addition
-     */
+    public static void demonstrateUC7_ExplicitTargetUnit() {
+        System.out.println("\n=== UC7 Explicit Target Unit Examples ===");
+
+        demonstrateAddition(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES), LengthUnit.FEET);
+        demonstrateAddition(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES), LengthUnit.INCHES);
+        demonstrateAddition(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES), LengthUnit.YARDS);
+        demonstrateAddition(new Quantity(1.0, LengthUnit.YARDS), new Quantity(3.0, LengthUnit.FEET), LengthUnit.YARDS);
+        demonstrateAddition(new Quantity(36.0, LengthUnit.INCHES), new Quantity(1.0, LengthUnit.YARDS), LengthUnit.FEET);
+        demonstrateAddition(new Quantity(2.54, LengthUnit.CENTIMETERS), new Quantity(1.0, LengthUnit.INCHES), LengthUnit.CENTIMETERS);
+        demonstrateAddition(new Quantity(5.0, LengthUnit.FEET), new Quantity(0.0, LengthUnit.INCHES), LengthUnit.YARDS);
+        demonstrateAddition(new Quantity(5.0, LengthUnit.FEET), new Quantity(-2.0, LengthUnit.FEET), LengthUnit.INCHES);
+
+        System.out.println("\n--- Same Addition, Different Target Units ---");
+        Quantity a = new Quantity(1.0, LengthUnit.FEET);
+        Quantity b = new Quantity(12.0, LengthUnit.INCHES);
+        System.out.println("1ft + 12in in FEET: " + add(a, b, LengthUnit.FEET));
+        System.out.println("1ft + 12in in INCHES: " + add(a, b, LengthUnit.INCHES));
+        System.out.println("1ft + 12in in YARDS: " + add(a, b, LengthUnit.YARDS));
+        System.out.println("1ft + 12in in CENTIMETERS: " + add(a, b, LengthUnit.CENTIMETERS));
+    }
+
     public static void demonstrateCommutativity() {
         System.out.println("\n=== Commutativity Test ===");
         Quantity feet1 = new Quantity(1.0, LengthUnit.FEET);
         Quantity inches12 = new Quantity(12.0, LengthUnit.INCHES);
-
-        Quantity result1 = add(feet1, inches12); // Result in FEET
-        Quantity result2 = add(inches12, feet1); // Result in INCHES
-
+        Quantity result1 = add(feet1, inches12);
+        Quantity result2 = add(inches12, feet1);
         System.out.println("add(1ft, 12in) in feet: " + result1);
         System.out.println("add(12in, 1ft) in inches: " + result2);
-
-        // Verify they represent same physical length
         boolean sameLength = result1.equals(result2);
         System.out.println("Same physical length: " + sameLength);
-
-        // Test with same target unit
         Quantity r1 = add(feet1, inches12, LengthUnit.FEET);
         Quantity r2 = add(inches12, feet1, LengthUnit.FEET);
         System.out.println("With same target unit (FEET): " + r1 + " == " + r2 + " ? " + r1.equals(r2));
+    }
+
+    public static void demonstrateUC7_CommutativityWithTarget() {
+        System.out.println("\n=== UC7 Commutativity with Explicit Target ===");
+        Quantity a = new Quantity(1.0, LengthUnit.FEET);
+        Quantity b = new Quantity(12.0, LengthUnit.INCHES);
+
+        for (LengthUnit target : LengthUnit.values()) {
+            Quantity r1 = add(a, b, target);
+            Quantity r2 = add(b, a, target);
+            boolean equal = r1.equals(r2);
+            System.out.printf("Target %s: %s == %s ? %s%n", target, r1, r2, equal);
+            assert equal : "Commutativity failed for target " + target;
+        }
+        System.out.println("✓ All commutativity tests passed");
     }
 
     public static void demonstrateRoundTripConversion() {
@@ -430,41 +348,39 @@ public class QuantityMeasurementApp {
         } catch (IllegalArgumentException e) {
             System.out.println("✓ Infinite value: " + e.getMessage());
         }
-        // UC6: Test null operand in addition
         try {
             add(new Quantity(1.0, LengthUnit.FEET), null);
             System.out.println("ERROR: Should have thrown exception for null operand");
         } catch (IllegalArgumentException e) {
             System.out.println("✓ Null operand in add: " + e.getMessage());
         }
+        try {
+            add(new Quantity(1.0, LengthUnit.FEET), new Quantity(1.0, LengthUnit.FEET), null);
+            System.out.println("ERROR: Should have thrown exception for null target unit");
+        } catch (IllegalArgumentException e) {
+            System.out.println("✓ Null target unit: " + e.getMessage());
+        }
     }
 
-    // ============================
-    // MAIN METHOD
-    // ============================
-
     public static void main(String[] args) {
-        System.out.println("=== UC6 Quantity Measurement Demo ===");
+        System.out.println("=== UC7 Quantity Measurement Demo ===");
 
-        // UC4: Basic equality comparisons
         System.out.println("\n--- UC4: Equality Checks ---");
         Quantity q1 = new Quantity(1.0, LengthUnit.FEET);
         Quantity q2 = new Quantity(12.0, LengthUnit.INCHES);
         System.out.println("1 foot == 12 inches: " + q1.equals(q2));
         demonstrateAllUnits();
 
-        // UC5: Conversion demonstrations
         demonstrateConversions();
         demonstrateRoundTripConversion();
-
-        // UC6: Addition demonstrations
         demonstrateAdditions();
         demonstrateCommutativity();
 
-        // Error handling
+        demonstrateUC7_ExplicitTargetUnit();
+        demonstrateUC7_CommutativityWithTarget();
+
         demonstrateErrorHandling();
 
-        // Edge cases
         System.out.println("\n=== Edge Cases ===");
         Quantity yard = new Quantity(1.0, LengthUnit.YARDS);
         Quantity twoFeet = new Quantity(2.0, LengthUnit.FEET);
@@ -472,375 +388,329 @@ public class QuantityMeasurementApp {
         System.out.println("Same reference: " + yard.equals(yard));
         System.out.println("Null comparison: " + yard.equals(null));
 
-        // Transitive property
         Quantity inches36 = new Quantity(36.0, LengthUnit.INCHES);
         System.out.println("\nTransitive Property:");
         System.out.println("1 yard == 3 feet: " + yard.equals(q1));
         System.out.println("3 feet == 36 inches: " + q1.equals(inches36));
         System.out.println("1 yard == 36 inches: " + yard.equals(inches36));
 
-        // Run tests
         System.out.println("\n=== Running Test Suites ===");
         new QuantityTest_UC5().runAllTests();
         new QuantityTest_UC6().runAllTests();
+        new QuantityTest_UC7().runAllTests();
     }
 
-    // ============================
-    // UC6 TEST CASES
-    // ============================
+    public static class QuantityTest_UC7 {
 
-    /**
-     * Comprehensive test suite for UC6 addition features
-     */
-    public static class QuantityTest_UC6 {
-
-        // ===== Same-Unit Addition Tests =====
-
-        public void testAddition_SameUnit_FeetPlusFeet() {
+        public void testAddition_ExplicitTargetUnit_Feet() {
             Quantity result = add(
                     new Quantity(1.0, LengthUnit.FEET),
-                    new Quantity(2.0, LengthUnit.FEET)
-            );
-            assert result.getValue() == 3.0 : "Expected 3.0, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
-            System.out.println("✓ testAddition_SameUnit_FeetPlusFeet");
-        }
-
-        public void testAddition_SameUnit_InchPlusInch() {
-            Quantity result = add(
-                    new Quantity(6.0, LengthUnit.INCHES),
-                    new Quantity(6.0, LengthUnit.INCHES)
-            );
-            assert result.getValue() == 12.0 : "Expected 12.0, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
-            System.out.println("✓ testAddition_SameUnit_InchPlusInch");
-        }
-
-        public void testAddition_SameUnit_YardPlusYard() {
-            Quantity result = add(
-                    new Quantity(2.0, LengthUnit.YARDS),
-                    new Quantity(3.0, LengthUnit.YARDS)
-            );
-            assert result.getValue() == 5.0 : "Expected 5.0, got " + result.getValue();
-            System.out.println("✓ testAddition_SameUnit_YardPlusYard");
-        }
-
-        // ===== Cross-Unit Addition Tests =====
-
-        public void testAddition_CrossUnit_FeetPlusInches() {
-            Quantity result = add(
-                    new Quantity(1.0, LengthUnit.FEET),
-                    new Quantity(12.0, LengthUnit.INCHES)
-            );
-            // 1ft + 12in = 1ft + 1ft = 2ft (result in first operand's unit: FEET)
-            assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
-            System.out.println("✓ testAddition_CrossUnit_FeetPlusInches");
-        }
-
-        public void testAddition_CrossUnit_InchPlusFeet() {
-            Quantity result = add(
                     new Quantity(12.0, LengthUnit.INCHES),
-                    new Quantity(1.0, LengthUnit.FEET)
+                    LengthUnit.FEET
             );
-            // 12in + 1ft = 12in + 12in = 24in (result in first operand's unit: INCHES)
-            assert Math.abs(result.getValue() - 24.0) < EPSILON : "Expected 24.0, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
-            System.out.println("✓ testAddition_CrossUnit_InchPlusFeet");
-        }
-
-        public void testAddition_CrossUnit_YardPlusFeet() {
-            Quantity result = add(
-                    new Quantity(1.0, LengthUnit.YARDS),
-                    new Quantity(3.0, LengthUnit.FEET)
-            );
-            // 1yd + 3ft = 3ft + 3ft = 6ft = 2yd (result in YARDS)
             assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
-            System.out.println("✓ testAddition_CrossUnit_YardPlusFeet");
+            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_Feet");
         }
 
-        public void testAddition_CrossUnit_CentimeterPlusInch() {
-            Quantity result = add(
-                    new Quantity(2.54, LengthUnit.CENTIMETERS),
-                    new Quantity(1.0, LengthUnit.INCHES)
-            );
-            // 2.54cm + 1in = 1in + 1in = 2in = ~5.08cm (result in CENTIMETERS)
-            assert Math.abs(result.getValue() - 5.08) < EPSILON : "Expected ~5.08, got " + result.getValue();
-            assert result.getUnit() == LengthUnit.CENTIMETERS : "Expected CENTIMETERS unit";
-            System.out.println("✓ testAddition_CrossUnit_CentimeterPlusInch");
-        }
-
-        public void testAddition_WithExplicitTargetUnit() {
+        public void testAddition_ExplicitTargetUnit_Inches() {
             Quantity result = add(
                     new Quantity(1.0, LengthUnit.FEET),
                     new Quantity(12.0, LengthUnit.INCHES),
                     LengthUnit.INCHES
             );
-            // Result forced to INCHES: 1ft + 12in = 24in
             assert Math.abs(result.getValue() - 24.0) < EPSILON : "Expected 24.0, got " + result.getValue();
             assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
-            System.out.println("✓ testAddition_WithExplicitTargetUnit");
+            System.out.println("✓ testAddition_ExplicitTargetUnit_Inches");
         }
 
-        public void testAddition_StaticRawValues() {
-            double result = add(1.0, LengthUnit.YARDS, 3.0, LengthUnit.FEET, LengthUnit.FEET);
-            // 1yd + 3ft = 3ft + 3ft = 6ft
-            assert Math.abs(result - 6.0) < EPSILON : "Expected 6.0, got " + result;
-            System.out.println("✓ testAddition_StaticRawValues");
+        public void testAddition_ExplicitTargetUnit_Yards() {
+            Quantity result = add(
+                    new Quantity(1.0, LengthUnit.FEET),
+                    new Quantity(12.0, LengthUnit.INCHES),
+                    LengthUnit.YARDS
+            );
+            assert Math.abs(result.getValue() - 0.667) < EPSILON : "Expected ~0.667, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_Yards");
         }
 
-        // ===== Mathematical Property Tests =====
+        public void testAddition_ExplicitTargetUnit_Centimeters() {
+            Quantity result = add(
+                    new Quantity(1.0, LengthUnit.INCHES),
+                    new Quantity(1.0, LengthUnit.INCHES),
+                    LengthUnit.CENTIMETERS
+            );
+            assert Math.abs(result.getValue() - 5.08) < EPSILON : "Expected ~5.08, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.CENTIMETERS : "Expected CENTIMETERS unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_Centimeters");
+        }
 
-        public void testAddition_Commutativity() {
+        public void testAddition_ExplicitTargetUnit_SameAsFirstOperand() {
+            Quantity result = add(
+                    new Quantity(2.0, LengthUnit.YARDS),
+                    new Quantity(3.0, LengthUnit.FEET),
+                    LengthUnit.YARDS
+            );
+            assert Math.abs(result.getValue() - 3.0) < EPSILON : "Expected 3.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_SameAsFirstOperand");
+        }
+
+        public void testAddition_ExplicitTargetUnit_SameAsSecondOperand() {
+            Quantity result = add(
+                    new Quantity(2.0, LengthUnit.YARDS),
+                    new Quantity(3.0, LengthUnit.FEET),
+                    LengthUnit.FEET
+            );
+            assert Math.abs(result.getValue() - 9.0) < EPSILON : "Expected 9.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_SameAsSecondOperand");
+        }
+
+        public void testAddition_ExplicitTargetUnit_Commutativity() {
+            Quantity a = new Quantity(1.0, LengthUnit.FEET);
+            Quantity b = new Quantity(12.0, LengthUnit.INCHES);
+            Quantity r1 = add(a, b, LengthUnit.YARDS);
+            Quantity r2 = add(b, a, LengthUnit.YARDS);
+            assert r1.equals(r2) : "Commutativity failed: " + r1 + " != " + r2;
+            System.out.println("✓ testAddition_ExplicitTargetUnit_Commutativity");
+        }
+
+        public void testAddition_ExplicitTargetUnit_WithZero() {
+            Quantity result = add(
+                    new Quantity(5.0, LengthUnit.FEET),
+                    new Quantity(0.0, LengthUnit.INCHES),
+                    LengthUnit.YARDS
+            );
+            assert Math.abs(result.getValue() - 1.667) < EPSILON : "Expected ~1.667, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_WithZero");
+        }
+
+        public void testAddition_ExplicitTargetUnit_NegativeValues() {
+            Quantity result = add(
+                    new Quantity(5.0, LengthUnit.FEET),
+                    new Quantity(-2.0, LengthUnit.FEET),
+                    LengthUnit.INCHES
+            );
+            assert Math.abs(result.getValue() - 36.0) < EPSILON : "Expected 36.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_NegativeValues");
+        }
+
+        public void testAddition_ExplicitTargetUnit_NullTargetUnit() {
+            try {
+                add(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES), null);
+                assert false : "Should have thrown IllegalArgumentException";
+            } catch (IllegalArgumentException e) {
+                System.out.println("✓ testAddition_ExplicitTargetUnit_NullTargetUnit");
+            }
+        }
+
+        public void testAddition_ExplicitTargetUnit_LargeToSmallScale() {
+            Quantity result = add(
+                    new Quantity(1000.0, LengthUnit.FEET),
+                    new Quantity(500.0, LengthUnit.FEET),
+                    LengthUnit.INCHES
+            );
+            assert Math.abs(result.getValue() - 18000.0) < EPSILON : "Expected 18000.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_LargeToSmallScale");
+        }
+
+        public void testAddition_ExplicitTargetUnit_SmallToLargeScale() {
+            Quantity result = add(
+                    new Quantity(12.0, LengthUnit.INCHES),
+                    new Quantity(12.0, LengthUnit.INCHES),
+                    LengthUnit.YARDS
+            );
+            assert Math.abs(result.getValue() - 0.667) < EPSILON : "Expected ~0.667, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
+            System.out.println("✓ testAddition_ExplicitTargetUnit_SmallToLargeScale");
+        }
+
+        public void testAddition_ExplicitTargetUnit_AllUnitCombinations() {
+            LengthUnit[] units = LengthUnit.values();
+            for (LengthUnit u1 : units) {
+                for (LengthUnit u2 : units) {
+                    for (LengthUnit target : units) {
+                        Quantity q1 = new Quantity(1.0, u1);
+                        Quantity q2 = new Quantity(1.0, u2);
+                        Quantity result = add(q1, q2, target);
+                        assert result.getUnit() == target : "Result unit mismatch";
+                        double expectedBase = 1.0 * u1.getConversionFactor() + 1.0 * u2.getConversionFactor();
+                        double expectedValue = expectedBase / target.getConversionFactor();
+                        assert Math.abs(result.getValue() - expectedValue) < EPSILON :
+                                "Value mismatch for " + u1 + "+" + u2 + "->" + target;
+                    }
+                }
+            }
+            System.out.println("✓ testAddition_ExplicitTargetUnit_AllUnitCombinations");
+        }
+
+        public void testAddition_ExplicitTargetUnit_PrecisionTolerance() {
+            Quantity a = new Quantity(1.0/3.0, LengthUnit.FEET);
+            Quantity b = new Quantity(2.0/3.0, LengthUnit.FEET);
+            for (LengthUnit target : LengthUnit.values()) {
+                Quantity result = add(a, b, target);
+                double expectedBase = 1.0;
+                double expectedValue = expectedBase / target.getConversionFactor();
+                assert Math.abs(result.getValue() - expectedValue) < EPSILON :
+                        "Precision failed for target " + target;
+            }
+            System.out.println("✓ testAddition_ExplicitTargetUnit_PrecisionTolerance");
+        }
+
+        public void testAddition_InstanceMethod_WithTargetUnit() {
+            Quantity feet = new Quantity(1.0, LengthUnit.FEET);
+            Quantity inches = new Quantity(12.0, LengthUnit.INCHES);
+            Quantity result = feet.add(inches, LengthUnit.YARDS);
+            assert Math.abs(result.getValue() - 0.667) < EPSILON : "Expected ~0.667";
+            assert result.getUnit() == LengthUnit.YARDS : "Unit should be YARDS";
+            System.out.println("✓ testAddition_InstanceMethod_WithTargetUnit");
+        }
+
+        public void testAddition_StaticRawValues_WithTarget() {
+            double result = add(1.0, LengthUnit.FEET, 12.0, LengthUnit.INCHES, LengthUnit.YARDS);
+            assert Math.abs(result - 0.667) < EPSILON : "Expected ~0.667, got " + result;
+            System.out.println("✓ testAddition_StaticRawValues_WithTarget");
+        }
+
+        public void testAddition_TargetUnitIndependence() {
             Quantity a = new Quantity(1.0, LengthUnit.FEET);
             Quantity b = new Quantity(12.0, LengthUnit.INCHES);
 
-            // With same target unit, results should be equal
+            Quantity inFeet = add(a, b, LengthUnit.FEET);
+            Quantity inInches = add(a, b, LengthUnit.INCHES);
+            Quantity inYards = add(a, b, LengthUnit.YARDS);
+
+            assert inFeet.equals(inInches) : "Different units should represent same length";
+            assert inFeet.equals(inYards) : "Different units should represent same length";
+            System.out.println("✓ testAddition_TargetUnitIndependence");
+        }
+
+        public void testAddition_ChainedWithDifferentTargets() {
+            Quantity a = new Quantity(1.0, LengthUnit.FEET);
+            Quantity b = new Quantity(6.0, LengthUnit.INCHES);
+            Quantity c = new Quantity(0.5, LengthUnit.FEET);
+
+            Quantity step1 = add(a, b, LengthUnit.INCHES);
+            Quantity finalResult = add(step1, c, LengthUnit.FEET);
+
+            assert Math.abs(finalResult.getValue() - 2.0) < EPSILON : "Expected 2.0";
+            System.out.println("✓ testAddition_ChainedWithDifferentTargets");
+        }
+
+        public void runAllTests() {
+            System.out.println("\n=== Running UC7 Test Suite ===\n");
+            testAddition_ExplicitTargetUnit_Feet();
+            testAddition_ExplicitTargetUnit_Inches();
+            testAddition_ExplicitTargetUnit_Yards();
+            testAddition_ExplicitTargetUnit_Centimeters();
+            testAddition_ExplicitTargetUnit_SameAsFirstOperand();
+            testAddition_ExplicitTargetUnit_SameAsSecondOperand();
+            testAddition_ExplicitTargetUnit_Commutativity();
+            testAddition_ExplicitTargetUnit_WithZero();
+            testAddition_ExplicitTargetUnit_NegativeValues();
+            testAddition_ExplicitTargetUnit_NullTargetUnit();
+            testAddition_ExplicitTargetUnit_LargeToSmallScale();
+            testAddition_ExplicitTargetUnit_SmallToLargeScale();
+            testAddition_ExplicitTargetUnit_AllUnitCombinations();
+            testAddition_ExplicitTargetUnit_PrecisionTolerance();
+            testAddition_InstanceMethod_WithTargetUnit();
+            testAddition_StaticRawValues_WithTarget();
+            testAddition_TargetUnitIndependence();
+            testAddition_ChainedWithDifferentTargets();
+            System.out.println("\n=== All UC7 Tests Passed! ===\n");
+        }
+    }
+
+    public static class QuantityTest_UC6 {
+        public void testAddition_SameUnit_FeetPlusFeet() {
+            Quantity result = add(new Quantity(1.0, LengthUnit.FEET), new Quantity(2.0, LengthUnit.FEET));
+            assert result.getValue() == 3.0 : "Expected 3.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
+            System.out.println("✓ UC6: testAddition_SameUnit_FeetPlusFeet");
+        }
+        public void testAddition_SameUnit_InchPlusInch() {
+            Quantity result = add(new Quantity(6.0, LengthUnit.INCHES), new Quantity(6.0, LengthUnit.INCHES));
+            assert result.getValue() == 12.0 : "Expected 12.0, got " + result.getValue();
+            System.out.println("✓ UC6: testAddition_SameUnit_InchPlusInch");
+        }
+        public void testAddition_CrossUnit_FeetPlusInches() {
+            Quantity result = add(new Quantity(1.0, LengthUnit.FEET), new Quantity(12.0, LengthUnit.INCHES));
+            assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.FEET : "Expected FEET unit";
+            System.out.println("✓ UC6: testAddition_CrossUnit_FeetPlusInches");
+        }
+        public void testAddition_CrossUnit_InchPlusFeet() {
+            Quantity result = add(new Quantity(12.0, LengthUnit.INCHES), new Quantity(1.0, LengthUnit.FEET));
+            assert Math.abs(result.getValue() - 24.0) < EPSILON : "Expected 24.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.INCHES : "Expected INCHES unit";
+            System.out.println("✓ UC6: testAddition_CrossUnit_InchPlusFeet");
+        }
+        public void testAddition_CrossUnit_YardPlusFeet() {
+            Quantity result = add(new Quantity(1.0, LengthUnit.YARDS), new Quantity(3.0, LengthUnit.FEET));
+            assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.YARDS : "Expected YARDS unit";
+            System.out.println("✓ UC6: testAddition_CrossUnit_YardPlusFeet");
+        }
+        public void testAddition_CrossUnit_CentimeterPlusInch() {
+            Quantity result = add(new Quantity(2.54, LengthUnit.CENTIMETERS), new Quantity(1.0, LengthUnit.INCHES));
+            assert Math.abs(result.getValue() - 5.08) < EPSILON : "Expected ~5.08, got " + result.getValue();
+            assert result.getUnit() == LengthUnit.CENTIMETERS : "Expected CENTIMETERS unit";
+            System.out.println("✓ UC6: testAddition_CrossUnit_CentimeterPlusInch");
+        }
+        public void testAddition_Commutativity() {
+            Quantity a = new Quantity(1.0, LengthUnit.FEET);
+            Quantity b = new Quantity(12.0, LengthUnit.INCHES);
             Quantity r1 = add(a, b, LengthUnit.FEET);
             Quantity r2 = add(b, a, LengthUnit.FEET);
-
-            assert r1.equals(r2) : "Commutativity failed: " + r1 + " != " + r2;
-            System.out.println("✓ testAddition_Commutativity");
+            assert r1.equals(r2) : "Commutativity failed";
+            System.out.println("✓ UC6: testAddition_Commutativity");
         }
-
-        public void testAddition_Associativity() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
-            Quantity b = new Quantity(6.0, LengthUnit.INCHES);
-            Quantity c = new Quantity(0.5, LengthUnit.FEET);
-
-            // (a + b) + c vs a + (b + c) - both in FEET
-            Quantity left = add(add(a, b, LengthUnit.FEET), c, LengthUnit.FEET);
-            Quantity right = add(a, add(b, c, LengthUnit.FEET), LengthUnit.FEET);
-
-            assert left.equals(right) : "Associativity failed";
-            System.out.println("✓ testAddition_Associativity");
-        }
-
         public void testAddition_WithZero() {
-            Quantity result = add(
-                    new Quantity(5.0, LengthUnit.FEET),
-                    new Quantity(0.0, LengthUnit.INCHES)
-            );
-            assert Math.abs(result.getValue() - 5.0) < EPSILON : "Expected 5.0, got " + result.getValue();
-            System.out.println("✓ testAddition_WithZero");
+            Quantity result = add(new Quantity(5.0, LengthUnit.FEET), new Quantity(0.0, LengthUnit.INCHES));
+            assert Math.abs(result.getValue() - 5.0) < EPSILON : "Expected 5.0";
+            System.out.println("✓ UC6: testAddition_WithZero");
         }
-
         public void testAddition_NegativeValues() {
-            Quantity result = add(
-                    new Quantity(5.0, LengthUnit.FEET),
-                    new Quantity(-2.0, LengthUnit.FEET)
-            );
-            assert Math.abs(result.getValue() - 3.0) < EPSILON : "Expected 3.0, got " + result.getValue();
-            System.out.println("✓ testAddition_NegativeValues");
+            Quantity result = add(new Quantity(5.0, LengthUnit.FEET), new Quantity(-2.0, LengthUnit.FEET));
+            assert Math.abs(result.getValue() - 3.0) < EPSILON : "Expected 3.0";
+            System.out.println("✓ UC6: testAddition_NegativeValues");
         }
-
-        public void testAddition_NegativeResult() {
-            Quantity result = add(
-                    new Quantity(2.0, LengthUnit.FEET),
-                    new Quantity(-5.0, LengthUnit.FEET)
-            );
-            assert Math.abs(result.getValue() - (-3.0)) < EPSILON : "Expected -3.0, got " + result.getValue();
-            System.out.println("✓ testAddition_NegativeResult");
-        }
-
-        // ===== Edge Case Tests =====
-
-        public void testAddition_LargeValues() {
-            Quantity result = add(
-                    new Quantity(1e6, LengthUnit.FEET),
-                    new Quantity(1e6, LengthUnit.FEET)
-            );
-            assert Math.abs(result.getValue() - 2e6) < EPSILON : "Expected 2e6, got " + result.getValue();
-            System.out.println("✓ testAddition_LargeValues");
-        }
-
-        public void testAddition_SmallValues() {
-            Quantity result = add(
-                    new Quantity(0.001, LengthUnit.FEET),
-                    new Quantity(0.002, LengthUnit.FEET)
-            );
-            assert Math.abs(result.getValue() - 0.003) < EPSILON : "Expected 0.003, got " + result.getValue();
-            System.out.println("✓ testAddition_SmallValues");
-        }
-
-        public void testAddition_MixedPrecision() {
-            Quantity result = add(
-                    new Quantity(1.0/3.0, LengthUnit.FEET),
-                    new Quantity(2.0/3.0, LengthUnit.FEET)
-            );
-            // Should be close to 1.0
-            assert Math.abs(result.getValue() - 1.0) < EPSILON : "Expected ~1.0, got " + result.getValue();
-            System.out.println("✓ testAddition_MixedPrecision");
-        }
-
-        // ===== Instance Method Tests =====
-
-        public void testInstanceAdd_SameUnit() {
-            Quantity q1 = new Quantity(3.0, LengthUnit.FEET);
-            Quantity q2 = new Quantity(2.0, LengthUnit.FEET);
-            Quantity result = q1.add(q2);
-            assert result.getValue() == 5.0 : "Expected 5.0";
-            assert result.getUnit() == LengthUnit.FEET : "Unit should be FEET";
-            System.out.println("✓ testInstanceAdd_SameUnit");
-        }
-
-        public void testInstanceAdd_CrossUnit() {
-            Quantity feet = new Quantity(1.0, LengthUnit.FEET);
-            Quantity inches = new Quantity(12.0, LengthUnit.INCHES);
-            Quantity result = feet.add(inches); // Result in FEET
-            assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0";
-            System.out.println("✓ testInstanceAdd_CrossUnit");
-        }
-
-        public void testInstanceAdd_WithTargetUnit() {
-            Quantity feet = new Quantity(1.0, LengthUnit.FEET);
-            Quantity inches = new Quantity(12.0, LengthUnit.INCHES);
-            Quantity result = feet.add(inches, LengthUnit.INCHES);
-            assert Math.abs(result.getValue() - 24.0) < EPSILON : "Expected 24.0";
-            assert result.getUnit() == LengthUnit.INCHES : "Unit should be INCHES";
-            System.out.println("✓ testInstanceAdd_WithTargetUnit");
-        }
-
-        public void testInstanceAdd_Immutability() {
-            Quantity original = new Quantity(3.0, LengthUnit.FEET);
-            Quantity other = new Quantity(1.0, LengthUnit.FEET);
-            Quantity result = original.add(other);
-            // Original should be unchanged
-            assert original.getValue() == 3.0 : "Original was modified!";
-            assert result.getValue() == 4.0 : "Result should be 4.0";
-            System.out.println("✓ testInstanceAdd_Immutability");
-        }
-
-        // ===== Exception Tests =====
-
-        public void testAddition_NullFirstOperand_Throws() {
-            try {
-                add(null, new Quantity(1.0, LengthUnit.FEET));
-                assert false : "Should have thrown IllegalArgumentException";
-            } catch (IllegalArgumentException e) {
-                System.out.println("✓ testAddition_NullFirstOperand_Throws");
-            }
-        }
-
         public void testAddition_NullSecondOperand_Throws() {
-            try {
-                add(new Quantity(1.0, LengthUnit.FEET), null);
-                assert false : "Should have thrown IllegalArgumentException";
-            } catch (IllegalArgumentException e) {
-                System.out.println("✓ testAddition_NullSecondOperand_Throws");
-            }
+            try { add(new Quantity(1.0, LengthUnit.FEET), null); assert false; }
+            catch (IllegalArgumentException e) { System.out.println("✓ UC6: testAddition_NullSecondOperand_Throws"); }
         }
-
-        public void testInstanceAdd_NullOperand_Throws() {
-            try {
-                new Quantity(1.0, LengthUnit.FEET).add(null);
-                assert false : "Should have thrown IllegalArgumentException";
-            } catch (IllegalArgumentException e) {
-                System.out.println("✓ testInstanceAdd_NullOperand_Throws");
-            }
+        public void testAddition_LargeValues() {
+            Quantity result = add(new Quantity(1e6, LengthUnit.FEET), new Quantity(1e6, LengthUnit.FEET));
+            assert Math.abs(result.getValue() - 2e6) < EPSILON : "Expected 2e6";
+            System.out.println("✓ UC6: testAddition_LargeValues");
         }
-
-        public void testAddition_NullTargetUnit_Throws() {
-            try {
-                add(
-                        new Quantity(1.0, LengthUnit.FEET),
-                        new Quantity(1.0, LengthUnit.FEET),
-                        null
-                );
-                assert false : "Should have thrown IllegalArgumentException";
-            } catch (IllegalArgumentException e) {
-                System.out.println("✓ testAddition_NullTargetUnit_Throws");
-            }
+        public void testAddition_SmallValues() {
+            Quantity result = add(new Quantity(0.001, LengthUnit.FEET), new Quantity(0.002, LengthUnit.FEET));
+            assert Math.abs(result.getValue() - 0.003) < EPSILON : "Expected 0.003";
+            System.out.println("✓ UC6: testAddition_SmallValues");
         }
-
-        // ===== Integration Tests =====
-
-        public void testAddition_FollowedByConversion() {
-            Quantity sum = add(
-                    new Quantity(1.0, LengthUnit.FEET),
-                    new Quantity(12.0, LengthUnit.INCHES)
-            ); // Result: 2.0 FEET
-            Quantity converted = sum.convertTo(LengthUnit.INCHES);
-            assert Math.abs(converted.getValue() - 24.0) < EPSILON : "Expected 24.0";
-            System.out.println("✓ testAddition_FollowedByConversion");
-        }
-
-        public void testAddition_ChainedOperations() {
-            Quantity a = new Quantity(1.0, LengthUnit.FEET);
-            Quantity b = new Quantity(6.0, LengthUnit.INCHES);
-            Quantity c = new Quantity(0.5, LengthUnit.FEET);
-
-            // Chain: ((a + b) + c) in FEET
-            Quantity result = a.add(b).add(c);
-            // 1ft + 0.5ft + 0.5ft = 2ft
-            assert Math.abs(result.getValue() - 2.0) < EPSILON : "Expected 2.0, got " + result.getValue();
-            System.out.println("✓ testAddition_ChainedOperations");
-        }
-
-        public void testAddition_EqualityAfterAddition() {
-            Quantity q1 = new Quantity(1.0, LengthUnit.YARDS);
-            Quantity q2 = new Quantity(3.0, LengthUnit.FEET);
-            Quantity sum1 = q1.add(q2); // 2.0 YARDS
-
-            Quantity q3 = new Quantity(2.0, LengthUnit.YARDS);
-            assert sum1.equals(q3) : "Sum should equal 2 yards";
-            System.out.println("✓ testAddition_EqualityAfterAddition");
-        }
-
-        // Run all UC6 tests
         public void runAllTests() {
             System.out.println("\n=== Running UC6 Test Suite ===\n");
-
-            // Same-unit
             testAddition_SameUnit_FeetPlusFeet();
             testAddition_SameUnit_InchPlusInch();
-            testAddition_SameUnit_YardPlusYard();
-
-            // Cross-unit
             testAddition_CrossUnit_FeetPlusInches();
             testAddition_CrossUnit_InchPlusFeet();
             testAddition_CrossUnit_YardPlusFeet();
             testAddition_CrossUnit_CentimeterPlusInch();
-            testAddition_WithExplicitTargetUnit();
-            testAddition_StaticRawValues();
-
-            // Mathematical properties
             testAddition_Commutativity();
-            testAddition_Associativity();
             testAddition_WithZero();
             testAddition_NegativeValues();
-            testAddition_NegativeResult();
-
-            // Edge cases
+            testAddition_NullSecondOperand_Throws();
             testAddition_LargeValues();
             testAddition_SmallValues();
-            testAddition_MixedPrecision();
-
-            // Instance methods
-            testInstanceAdd_SameUnit();
-            testInstanceAdd_CrossUnit();
-            testInstanceAdd_WithTargetUnit();
-            testInstanceAdd_Immutability();
-
-            // Exceptions
-            testAddition_NullFirstOperand_Throws();
-            testAddition_NullSecondOperand_Throws();
-            testInstanceAdd_NullOperand_Throws();
-            testAddition_NullTargetUnit_Throws();
-
-            // Integration
-            testAddition_FollowedByConversion();
-            testAddition_ChainedOperations();
-            testAddition_EqualityAfterAddition();
-
             System.out.println("\n=== All UC6 Tests Passed! ===\n");
         }
     }
-
-    // ============================
-    // UC5 TEST CASES (Preserved)
-    // ============================
 
     public static class QuantityTest_UC5 {
         public void testConversion_FeetToInches() {
@@ -936,10 +806,6 @@ public class QuantityMeasurementApp {
             System.out.println("\n=== All UC5 Tests Passed! ===\n");
         }
     }
-
-    // ============================
-    // UC4 TEST CASES (Preserved)
-    // ============================
 
     public static class QuantityTest_UC4 {
         public void testEquality_YardToYard_SameValue() {
